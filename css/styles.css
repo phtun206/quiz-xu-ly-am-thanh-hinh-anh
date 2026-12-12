@@ -2137,10 +2137,16 @@ kbd {
   .options-grid.cols-3 { grid-template-columns: 1fr; }
   .lb-row.lb-head { display: none; }
   .lb-row {
-    grid-template-columns: 44px 1fr auto;
-    row-gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
   }
-  .lb-mode-col, .lb-acc-col, .lb-streak-col, .lb-time { font-size: 12.5px; }
+  .lb-rank { min-width: 34px; }
+  .lb-player { flex: 1 1 200px; }
+  .lb-score-val { font-size: 16px; }
+  .lb-mode-col, .lb-acc-col, .lb-streak-col, .lb-s10-val, .lb-time { font-size: 12.5px; }
+  .lb-time { margin-left: auto; }
 }
 
 @media (max-width: 680px) {
