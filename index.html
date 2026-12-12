@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quizizz PTIT — Xử Lý Âm Thanh &amp; Hình Ảnh (Chương 3 • 139 Câu)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Background Ambient Glow & Confetti Canvas -->
+  <div class="bg-stage" aria-hidden="true">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+    <div class="bg-grid"></div>
+  </div>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- ==================== VIEW 1: LOBBY / HOME ==================== -->
+  <div id="view-lobby" class="view active">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">Q</div>
+        <div class="brand-text">
+          <span class="brand-name">QuizPTIT</span>
+          <span class="brand-sub">Xử lý âm thanh &amp; hình ảnh</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-open-bank-top" class="pill-btn ghost-btn" type="button">
+          <span class="ico">📚</span> Kho 139 câu
+        </button>
+        <button id="btn-reset-progress" class="icon-btn" type="button" title="Đặt lại tiến độ ôn tập" aria-label="Đặt lại tiến độ">↺</button>
+        <button id="btn-sound-lobby" class="icon-btn" type="button" title="Bật / Tắt âm thanh" aria-label="Bật hoặc tắt âm thanh">🔊</button>
+      </div>
+    </header>
+
+    <main class="lobby-container">
+      <!-- Hero Banner -->
+      <section class="hero-card">
+        <div class="hero-badges">
+          <span class="badge badge-purple">🎓 PTIT TP.HCM</span>
+          <span class="badge badge-cyan">📄 Ngân hàng đề thi Chương 3</span>
+          <span class="badge badge-emerald">✓ 100% nguyên bản PDF • Không bịa</span>
+        </div>
+        <h1 class="hero-title">Trắc Nghiệm Xử Lý Âm Thanh &amp; Hình Ảnh</h1>
+        <p class="hero-meta">
+          Biên soạn: <strong>Nguyễn Thanh Bình, Võ Nguyễn Quốc Bảo</strong> &bull;
+          <strong>139 câu hỏi</strong> (82 câu Loại 1 + 57 câu Loại 2, đầy đủ hình vẽ, lược đồ xám &amp; ma trận)
+        </p>
+
+        <!-- Quick Stats Strip -->
+        <div class="stats-strip">
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-mastered">0</span>
+            <span class="stat-lbl">Câu đã chinh phục</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-wrong">0</span>
+            <span class="stat-lbl">Câu cần ôn lại</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-bookmarks">0</span>
+            <span class="stat-lbl">Câu đánh dấu ⭐</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-num" id="stat-best">0</span>
+            <span class="stat-lbl">Điểm cao nhất</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mode Selector Cards -->
+      <section class="section-block">
+        <div class="section-head">
+          <h2>1. Chọn chế độ chơi</h2>
+          <span class="hint-text">Phong cách Quizizz tương tác cao</span>
+        </div>
+        <div class="mode-grid" id="mode-grid">
+          <button class="mode-card selected" data-mode="game" type="button">
+            <div class="mode-icon mode-ico-game">⚡</div>
+            <div class="mode-info">
+              <div class="mode-title">Thi Đấu Quizizz</div>
+              <div class="mode-desc">Tính điểm tốc độ, chuỗi Streak rực lửa, Power-up (50:50, x2, Đóng băng) &amp; hiệu ứng pháo giấy.</div>
+            </div>
+            <span class="mode-check">✓</span>
+          </button>
+
+          <button class="mode-card" data-mode="study" type="button">
+            <div class="mode-icon mode-ico-study">🎯</div>
+            <div class="mode-info">
+              <div class="mode-title">Ôn Tập Tự Do</div>
+              <div class="mode-desc">Không giới hạn thời gian, xem đáp án ngay lập tức, chuyển nhanh tới bất kỳ câu nào trong 139 câu.</div>
+            </div>
+            <span class="mode-check">✓</span>
+          </button>
+
+          <button class="mode-card" data-mode="exam" type="button">
+            <div class="mode-icon mode-ico-exam">⏱️</div>
+            <div class="mode-info">
+              <div class="mode-title">Thi Thử Tính Giờ</div>
+              <div class="mode-desc">Mô phỏng phòng thi thật: đồng hồ tổng, làm xong mới nộp bài và chấm điểm theo thang điểm 10.</div>
+            </div>
+            <span class="mode-check">✓</span>
+          </button>
+
+          <button class="mode-card" data-mode="bank" type="button">
+            <div class="mode-icon mode-ico-bank">📖</div>
+            <div class="mode-info">
+              <div class="mode-title">Kho Ngân Hàng 139 Câu</div>
+              <div class="mode-desc">Tìm kiếm từ khóa, lọc theo Loại 1/Loại 2/Hình vẽ, bật-tắt ẩn đáp án để học thuộc siêu tốc.</div>
+            </div>
+            <span class="mode-check">→</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Setup Panel (hidden only when Bank clicked directly, stays visible for game/study/exam) -->
+      <section class="setup-panel" id="setup-panel">
+        <div class="setup-col">
+          <h3>2. Phạm vi câu hỏi</h3>
+          <div class="chip-group" id="scope-chips">
+            <button class="chip active" data-scope="all" type="button">Tất cả (139)</button>
+            <button class="chip" data-scope="part1" type="button">Loại 1: Câu 1–82 (82)</button>
+            <button class="chip" data-scope="part2" type="button">Loại 2: Câu 83–139 (57)</button>
+            <button class="chip" data-scope="visual" type="button">Có hình &amp; ma trận (29)</button>
+            <button class="chip" data-scope="wrong" type="button" id="chip-wrong">Câu làm sai (0)</button>
+            <button class="chip" data-scope="bookmarked" type="button" id="chip-bookmark">Đánh dấu ⭐ (0)</button>
+          </div>
+        </div>
+
+        <div class="setup-col">
+          <h3>3. Số lượng câu</h3>
+          <div class="chip-group" id="count-chips">
+            <button class="chip" data-count="10" type="button">10 câu</button>
+            <button class="chip active" data-count="20" type="button">20 câu</button>
+            <button class="chip" data-count="40" type="button">40 câu</button>
+            <button class="chip" data-count="60" type="button">60 câu</button>
+            <button class="chip" data-count="999" type="button">Toàn bộ phạm vi</button>
+          </div>
+        </div>
+
+        <div class="setup-col setup-toggles">
+          <h3>4. Tùy chỉnh</h3>
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <input type="checkbox" id="opt-shuffle-q" checked />
+              <span class="toggle-track"></span>
+              <span>Trộn thứ tự câu hỏi</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="opt-shuffle-a" checked />
+              <span class="toggle-track"></span>
+              <span>Trộn đáp án A/B/C/D thông minh</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="opt-auto-next" />
+              <span class="toggle-track"></span>
+              <span>Tự chuyển câu sau khi trả lời</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="start-row">
+          <div class="start-summary" id="start-summary">Sẵn sàng: <strong>20 câu</strong> &bull; Chế độ <strong>Thi Đấu Quizizz</strong></div>
+          <button id="btn-start-quiz" class="cta-btn" type="button">
+            <span>BẮT ĐẦU NGAY</span>
+            <span class="cta-arrow">▶</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 2: QUIZ ARENA ==================== -->
+  <div id="view-quiz" class="view">
+    <header class="quiz-hud">
+      <div class="hud-left">
+        <button id="btn-exit-quiz" class="hud-btn" type="button" title="Quay về trang chủ">✕</button>
+        <button id="btn-open-map" class="hud-btn hud-counter" type="button" title="Mở danh sách câu hỏi">
+          <span id="hud-q-pos">1 / 20</span>
+          <span class="caret">▾</span>
+        </button>
+        <span class="hud-mode-tag" id="hud-mode-tag">THI ĐẤU</span>
+      </div>
+
+      <div class="hud-center">
+        <div class="streak-pill" id="hud-streak" title="Chuỗi trả lời đúng liên tiếp">
+          <span class="fire">🔥</span>
+          <span id="hud-streak-val">0</span>
+        </div>
+        <div class="timer-pill" id="hud-timer" title="Thời gian còn lại">
+          <span class="clock">⏱️</span>
+          <span id="hud-timer-val">30s</span>
+        </div>
+        <div class="score-pill" id="hud-score" title="Điểm số hiện tại">
+          <span class="trophy">🏆</span>
+          <span id="hud-score-val">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-bookmark-q" class="hud-btn" type="button" title="Đánh dấu câu khó (Phím S)">☆</button>
+        <button id="btn-sound-quiz" class="hud-btn" type="button" title="Bật / Tắt âm thanh">🔊</button>
+        <button id="btn-submit-exam" class="pill-btn submit-exam-btn hidden" type="button">Nộp bài</button>
+      </div>
+    </header>
+
+    <!-- Progress Bar -->
+    <div class="quiz-progress-wrap">
+      <div class="quiz-progress-bar" id="quiz-progress-bar" style="width: 5%"></div>
+    </div>
+
+    <!-- Floating Score Toast -->
+    <div id="feedback-banner" class="feedback-banner hidden" aria-live="polite"></div>
+
+    <!-- Main Question Stage -->
+    <main class="arena-main">
+      <article class="question-card" id="question-card">
+        <div class="q-meta-row">
+          <span class="q-origin-badge" id="q-origin-badge">Câu 1 • Loại 1 • Trang 1</span>
+          <span class="q-multi-badge hidden" id="q-multi-badge">☑ Chọn nhiều đáp án (theo dấu * tài liệu gốc)</span>
+        </div>
+        <div class="q-text" id="q-text"></div>
+        <div class="q-diagram hidden" id="q-diagram"></div>
+      </article>
+
+      <!-- Answer Tiles Grid (Quizizz 4-Color Cards) -->
+      <div class="options-grid" id="options-grid"></div>
+
+      <!-- Source Note / Explanation Banner (shown after answering) -->
+      <div class="q-note-box hidden" id="q-note-box"></div>
+
+      <!-- Multi-select Confirm / Next Navigation Bar -->
+      <div class="arena-footer">
+        <div class="powerups-bar" id="powerups-bar">
+          <button class="pu-btn" id="pu-5050" type="button" title="Loại bỏ bớt đáp án sai">
+            <span class="pu-ico">✂️</span>
+            <span class="pu-lbl">50:50</span>
+            <span class="pu-cnt" id="pu-5050-cnt">1</span>
+          </button>
+          <button class="pu-btn" id="pu-2x" type="button" title="Nhân đôi điểm câu này">
+            <span class="pu-ico">⚡</span>
+            <span class="pu-lbl">x2 Điểm</span>
+            <span class="pu-cnt" id="pu-2x-cnt">1</span>
+          </button>
+          <button class="pu-btn" id="pu-freeze" type="button" title="Đóng băng đồng hồ câu này">
+            <span class="pu-ico">❄️</span>
+            <span class="pu-lbl">Đóng băng</span>
+            <span class="pu-cnt" id="pu-freeze-cnt">1</span>
+          </button>
+        </div>
+
+        <div class="nav-actions">
+          <button id="btn-prev-q" class="pill-btn ghost-btn hidden" type="button">← Câu trước</button>
+          <button id="btn-confirm-multi" class="pill-btn confirm-btn hidden" type="button">Chốt đáp án ✓</button>
+          <button id="btn-next-q" class="pill-btn next-btn hidden" type="button">Câu tiếp theo →</button>
+        </div>
+      </div>
+
+      <div class="kbd-hint">
+        Phím tắt: <kbd>1</kbd>–<kbd>4</kbd> hoặc <kbd>A</kbd>–<kbd>D</kbd> chọn đáp án &bull; <kbd>Enter</kbd> xác nhận / tiếp theo &bull; <kbd>S</kbd> đánh dấu ⭐
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 3: RESULTS SUMMARY ==================== -->
+  <div id="view-result" class="view">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">Q</div>
+        <div class="brand-text">
+          <span class="brand-name">Kết Quả Bài Làm</span>
+          <span class="brand-sub" id="res-mode-sub">Thi Đấu Quizizz</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-res-home" class="pill-btn ghost-btn" type="button">🏠 Trang chủ</button>
+      </div>
+    </header>
+
+    <main class="result-container">
+      <section class="result-hero">
+        <div class="ring-wrap">
+          <svg class="acc-ring" viewBox="0 0 140 140">
+            <circle class="ring-bg" cx="70" cy="70" r="58" />
+            <circle class="ring-fg" id="res-ring-fg" cx="70" cy="70" r="58" stroke-dasharray="364.4" stroke-dashoffset="364.4" />
+          </svg>
+          <div class="ring-center">
+            <div class="ring-pct" id="res-pct">0%</div>
+            <div class="ring-sub">Chính xác</div>
+          </div>
+        </div>
+
+        <div class="result-info">
+          <div class="res-grade-badge" id="res-grade-badge">XUẤT SẮC</div>
+          <h2 class="res-headline" id="res-headline">Quá đỉnh! Bạn làm chủ kiến thức rất tốt!</h2>
+          <div class="res-kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-val" id="res-score">0</span>
+              <span class="kpi-lbl">Tổng điểm</span>
+            </div>
+            <div class="kpi-box kpi-green">
+              <span class="kpi-val" id="res-correct">0</span>
+              <span class="kpi-lbl">Câu đúng</span>
+            </div>
+            <div class="kpi-box kpi-red">
+              <span class="kpi-val" id="res-wrong">0</span>
+              <span class="kpi-lbl">Câu sai</span>
+            </div>
+            <div class="kpi-box kpi-amber">
+              <span class="kpi-val" id="res-streak">0</span>
+              <span class="kpi-lbl">Streak cao nhất</span>
+            </div>
+            <div class="kpi-box kpi-cyan">
+              <span class="kpi-val" id="res-scale10">0.0</span>
+              <span class="kpi-lbl">Thang điểm 10</span>
+            </div>
+          </div>
+
+          <div class="res-actions">
+            <button id="btn-retry-wrong" class="cta-btn cta-warn hidden" type="button">🔁 Luyện lại các câu sai</button>
+            <button id="btn-play-again" class="cta-btn" type="button">⚡ Chơi ván mới</button>
+            <button id="btn-res-lobby" class="pill-btn ghost-btn" type="button">Về chọn chế độ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Detailed Review List -->
+      <section class="review-section">
+        <div class="review-head">
+          <h3>Chi tiết từng câu hỏi</h3>
+          <div class="chip-group" id="review-filter-chips">
+            <button class="chip active" data-rf="all" type="button">Tất cả</button>
+            <button class="chip" data-rf="wrong" type="button">Chỉ câu sai</button>
+            <button class="chip" data-rf="correct" type="button">Chỉ câu đúng</button>
+          </div>
+        </div>
+        <div class="review-list" id="review-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 4: QUESTION BANK (139 QUESTIONS) ==================== -->
+  <div id="view-bank" class="view">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">Q</div>
+        <div class="brand-text">
+          <span class="brand-name">Ngân Hàng 139 Câu Hỏi</span>
+          <span class="brand-sub">Trích nguyên văn PDF Chương 3 • PTIT</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-bank-practice" class="pill-btn primary-pill" type="button">⚡ Luyện bộ lọc này</button>
+        <button id="btn-bank-home" class="pill-btn ghost-btn" type="button">← Trang chủ</button>
+      </div>
+    </header>
+
+    <main class="bank-container">
+      <div class="bank-toolbar">
+        <div class="search-box">
+          <span class="search-ico">🔍</span>
+          <input id="bank-search" type="text" placeholder="Tìm theo số câu (vd: 48, 83) hoặc từ khóa (JPEG, MPEG, histogram, DCT...)" autocomplete="off" />
+        </div>
+        <label class="toggle-item bank-reveal-toggle">
+          <input type="checkbox" id="bank-show-answers" checked />
+          <span class="toggle-track"></span>
+          <span>Hiện đáp án (*)</span>
+        </label>
+      </div>
+
+      <div class="chip-group bank-filters" id="bank-filter-chips">
+        <button class="chip active" data-bf="all" type="button">Tất cả (139)</button>
+        <button class="chip" data-bf="part1" type="button">Loại 1: 1–82</button>
+        <button class="chip" data-bf="part2" type="button">Loại 2: 83–139</button>
+        <button class="chip" data-bf="visual" type="button">Có hình &amp; ma trận</button>
+        <button class="chip" data-bf="multi" type="button">Nhiều đáp án (*)</button>
+        <button class="chip" data-bf="wrong" type="button">Làm sai</button>
+        <button class="chip" data-bf="bookmarked" type="button">Đánh dấu ⭐</button>
+      </div>
+
+      <div class="bank-count-line" id="bank-count-line">Hiển thị 139 / 139 câu hỏi</div>
+      <div class="bank-list" id="bank-list"></div>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: QUESTION NAVIGATOR MAP ==================== -->
+  <div id="map-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="map-modal-title">Danh sách câu hỏi trong phiên</h3>
+        <button id="btn-close-map" class="hud-btn" type="button">✕</button>
+      </div>
+      <div class="map-legend">
+        <span><i class="dot dot-cur"></i> Đang xem</span>
+        <span><i class="dot dot-ok"></i> Đúng</span>
+        <span><i class="dot dot-err"></i> Sai</span>
+        <span><i class="dot dot-sel"></i> Đã chọn</span>
+        <span><i class="dot dot-star"></i> Đánh dấu ⭐</span>
+      </div>
+      <div class="map-grid" id="map-grid"></div>
+    </div>
+  </div>
+
+  <!-- Scripts (classic tags so double-clicking index.html via file:// works 100% cleanly!) -->
+  <script src="data/questions_part1.js"></script>
+  <script src="data/questions_part2.js"></script>
+  <script src="js/diagrams.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
