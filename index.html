@@ -30,6 +30,14 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="btn-player-profile" class="pill-btn player-pill" type="button" title="Đổi tên người chơi">
+          <span id="player-pill-avatar">🦊</span>
+          <span id="player-pill-name">Nhập tên</span>
+          <span class="player-edit-ico">✎</span>
+        </button>
+        <button id="btn-open-leaderboard-top" class="pill-btn gold-pill" type="button">
+          <span class="ico">🏆</span> Bảng xếp hạng <span class="count-dot" id="lb-count-badge">0</span>
+        </button>
         <button id="btn-open-bank-top" class="pill-btn ghost-btn" type="button">
           <span class="ico">📚</span> Kho 139 câu
         </button>
@@ -185,6 +193,7 @@
           <span class="caret">▾</span>
         </button>
         <span class="hud-mode-tag" id="hud-mode-tag">THI ĐẤU</span>
+        <span class="hud-player-tag" id="hud-player-tag">🦊 Người chơi</span>
       </div>
 
       <div class="hud-center">
@@ -321,7 +330,10 @@
             </div>
           </div>
 
+          <div class="res-rank-banner hidden" id="res-rank-banner"></div>
+
           <div class="res-actions">
+            <button id="btn-res-leaderboard" class="cta-btn cta-gold" type="button">🏆 Xem Bảng Xếp Hạng</button>
             <button id="btn-retry-wrong" class="cta-btn cta-warn hidden" type="button">🔁 Luyện lại các câu sai</button>
             <button id="btn-play-again" class="cta-btn" type="button">⚡ Chơi ván mới</button>
             <button id="btn-res-lobby" class="pill-btn ghost-btn" type="button">Về chọn chế độ</button>
@@ -388,6 +400,97 @@
     </main>
   </div>
 
+  <!-- ==================== VIEW 5: PUBLIC LEADERBOARD ==================== -->
+  <div id="view-leaderboard" class="view">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo brand-logo-gold" aria-hidden="true">🏆</div>
+        <div class="brand-text">
+          <span class="brand-name">Bảng Xếp Hạng Thành Tích Chung</span>
+          <span class="brand-sub" id="lb-sync-status">Đang tải dữ liệu...</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-lb-refresh" class="pill-btn ghost-btn" type="button">🔄 Làm mới</button>
+        <button id="btn-lb-home" class="pill-btn primary-pill" type="button">← Về làm bài</button>
+      </div>
+    </header>
+
+    <main class="lb-container">
+      <!-- Top 3 Podium -->
+      <section class="podium-section" id="lb-podium"></section>
+
+      <!-- Filters & Controls -->
+      <section class="lb-controls">
+        <div class="lb-controls-top">
+          <div class="search-box">
+            <span class="search-ico">🔍</span>
+            <input id="lb-search" type="text" placeholder="Tìm theo tên hoặc lớp / MSSV..." autocomplete="off" />
+          </div>
+          <label class="toggle-item">
+            <input type="checkbox" id="lb-best-only" checked />
+            <span class="toggle-track"></span>
+            <span>Mỗi người 1 hạng cao nhất</span>
+          </label>
+        </div>
+
+        <div class="lb-filter-rows">
+          <div class="chip-group" id="lb-mode-chips">
+            <button class="chip active" data-lbm="all" type="button">Tất cả chế độ</button>
+            <button class="chip" data-lbm="game" type="button">⚡ Thi Đấu Quizizz</button>
+            <button class="chip" data-lbm="exam" type="button">⏱️ Thi Thử</button>
+            <button class="chip" data-lbm="study" type="button">🎯 Ôn Tập</button>
+          </div>
+
+          <div class="chip-group" id="lb-sort-chips">
+            <button class="chip active" data-lbs="score" type="button">Sắp xếp: Điểm cao</button>
+            <button class="chip" data-lbs="scale10" type="button">Thang điểm 10</button>
+            <button class="chip" data-lbs="latest" type="button">Mới nhất</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ranking Table / List -->
+      <div class="lb-meta-line" id="lb-meta-line">0 lượt hoàn thành</div>
+      <section class="lb-table-wrap" id="lb-list"></section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: MANDATORY NAME ENTRY GATE ==================== -->
+  <div id="name-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <div class="modal-card name-modal-card">
+      <div class="name-modal-head">
+        <span class="badge badge-purple">🎓 PTIT • Xử Lý Âm Thanh &amp; Hình Ảnh</span>
+        <button id="btn-close-name-modal" class="hud-btn hidden" type="button" title="Đóng">✕</button>
+      </div>
+      <h2 id="name-modal-title" class="name-modal-title">Nhập tên của bạn để vào làm bài!</h2>
+      <p class="name-modal-sub">Tên và điểm số của bạn sau khi hoàn thành sẽ được công khai trong mục <strong>🏆 Bảng Xếp Hạng</strong> chung.</p>
+
+      <form id="name-form" class="name-form" novalidate>
+        <div class="form-group">
+          <label class="form-label">Chọn biểu tượng đại diện</label>
+          <div class="avatar-picker" id="avatar-picker"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-player-name">Họ và tên / Biệt danh <span class="req">*</span></label>
+          <input id="input-player-name" class="form-input" type="text" maxlength="40" placeholder="Ví dụ: Nguyễn Minh Tuấn" required autocomplete="name" />
+          <div class="form-error hidden" id="name-error">Vui lòng nhập tên tối thiểu 2 ký tự để tiếp tục làm bài.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-player-class">Lớp hoặc MSSV <span class="opt-lbl">(tùy chọn)</span></label>
+          <input id="input-player-class" class="form-input" type="text" maxlength="24" placeholder="Ví dụ: D22CQVT01" autocomplete="organization" />
+        </div>
+
+        <button id="btn-save-name" class="cta-btn name-submit-btn" type="submit">
+          <span>XÁC NHẬN &amp; VÀO PHÒNG THI</span>
+          <span>🚀</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: QUESTION NAVIGATOR MAP ==================== -->
   <div id="map-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
     <div class="modal-card">
@@ -411,6 +514,7 @@
   <script src="data/questions_part2.js"></script>
   <script src="js/diagrams.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/leaderboard.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

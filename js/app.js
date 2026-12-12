@@ -16,6 +16,21 @@
 
   // Persistent progress
   let store = loadStore();
+  const LB = window.QUIZ_LEADERBOARD;
+  let playerProfile = LB.loadProfile();
+  let pendingStartAfterName = null;
+  let selectedAvatar = playerProfile ? playerProfile.avatar : LB.AVATARS[0];
+
+  // Leaderboard UI state
+  const lbState = {
+    entries: [],
+    source: 'local',
+    modeFilter: 'all',
+    sortBy: 'score',
+    bestOnly: true,
+    query: '',
+    loading: false
+  };
 
   // Lobby configuration
   const config = {
@@ -235,8 +250,76 @@
     $('start-summary').innerHTML = `Sẵn sàng: <strong>${actualCount} câu</strong> (trên ${pool.length} câu phù hợp) &bull; Chế độ <strong>${modeNames[config.mode]}</strong>`;
   }
 
+  // ==================== PLAYER NAME GATE ====================
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderPlayerBadge() {
+    if (playerProfile) {
+      $('player-pill-avatar').textContent = playerProfile.avatar;
+      $('player-pill-name').textContent = playerProfile.name;
+      $('hud-player-tag').textContent = `${playerProfile.avatar} ${playerProfile.name}`;
+    } else {
+      $('player-pill-avatar').textContent = '👤';
+      $('player-pill-name').textContent = 'Nhập tên';
+      $('hud-player-tag').textContent = '👤 Chưa nhập tên';
+    }
+  }
+
+  function renderAvatarPicker() {
+    const picker = $('avatar-picker');
+    picker.innerHTML = LB.AVATARS
+      .map(av => `<button type="button" class="avatar-opt ${av === selectedAvatar ? 'selected' : ''}" data-av="${av}">${av}</button>`)
+      .join('');
+    picker.querySelectorAll('.avatar-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedAvatar = btn.dataset.av;
+        window.QUIZ_AUDIO.click();
+        renderAvatarPicker();
+      });
+    });
+  }
+
+  function openNameModal(allowCancel = false) {
+    const modal = $('name-modal');
+    const closeBtn = $('btn-close-name-modal');
+    const canClose = allowCancel && Boolean(playerProfile);
+    closeBtn.classList.toggle('hidden', !canClose);
+
+    $('name-modal-title').textContent = playerProfile
+      ? 'Đổi thông tin người chơi'
+      : 'Nhập tên của bạn để vào làm bài!';
+    $('btn-save-name').innerHTML = playerProfile
+      ? '<span>LƯU THAY ĐỔI</span><span>✓</span>'
+      : '<span>XÁC NHẬN &amp; VÀO PHÒNG THI</span><span>🚀</span>';
+
+    selectedAvatar = playerProfile ? playerProfile.avatar : LB.AVATARS[0];
+    renderAvatarPicker();
+    $('input-player-name').value = playerProfile ? playerProfile.name : '';
+    $('input-player-class').value = playerProfile ? (playerProfile.classCode || '') : '';
+    $('name-error').classList.add('hidden');
+
+    modal.classList.remove('hidden');
+    setTimeout(() => $('input-player-name').focus(), 40);
+  }
+
+  function closeNameModal() {
+    if (!playerProfile) return; // Mandatory gate when no profile exists
+    $('name-modal').classList.add('hidden');
+  }
+
   // ==================== START QUIZ SESSION ====================
   function startSession(customQuestions = null, overrideMode = null) {
+    if (!playerProfile) {
+      pendingStartAfterName = { customQuestions, overrideMode };
+      openNameModal(false);
+      return;
+    }
     clearTimers();
     const mode = overrideMode || config.mode;
     let pool = customQuestions ? customQuestions.slice() : getScopedQuestions(config.scope);
@@ -779,6 +862,9 @@
       });
       session.score = Math.round((session.items.filter(i => i.isCorrect).length / session.items.length) * 10000);
       saveStore();
+    } else if (session.mode === 'study') {
+      const answeredCorrect = session.items.filter(i => i.isCorrect).length;
+      session.score = Math.round((answeredCorrect / session.items.length) * 10000);
     }
 
     const total = session.items.length;
@@ -833,6 +919,16 @@
 
     window.QUIZ_AUDIO.finish(pct >= 60);
     if (pct >= 70) confetti.burst(95);
+
+    // Submit score automatically to Leaderboard
+    submitSessionToLeaderboard({
+      mode: session.mode,
+      scope: config.scope,
+      score: session.score,
+      correct: correctCount,
+      total,
+      bestStreak: session.bestStreak
+    });
 
     // Render review list
     document.querySelectorAll('#review-filter-chips .chip').forEach(c => {
@@ -1038,14 +1134,234 @@
     renderBank();
   }
 
+  // ==================== PUBLIC LEADERBOARD ====================
+  function formatTimeAgo(iso) {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '—';
+    const diffSec = Math.floor((Date.now() - dt.getTime()) / 1000);
+    if (diffSec < 60) return 'Vừa xong';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)} phút trước`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} giờ trước`;
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const hh = String(dt.getHours()).padStart(2, '0');
+    const mi = String(dt.getMinutes()).padStart(2, '0');
+    return `${hh}:${mi} ${dd}/${mm}`;
+  }
+
+  async function refreshLeaderboardCountBadge() {
+    const res = await LB.fetchAll();
+    lbState.entries = res.entries;
+    lbState.source = res.source;
+    const uniqueCount = LB.dedupeBestPerPlayer(res.entries, 'score').length;
+    $('lb-count-badge').textContent = uniqueCount;
+  }
+
+  async function submitSessionToLeaderboard(payload) {
+    const banner = $('res-rank-banner');
+    if (!playerProfile) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.textContent = '⏳ Đang lưu thành tích vào Bảng Xếp Hạng...';
+    banner.classList.remove('hidden');
+
+    const res = await LB.submit({
+      name: playerProfile.name,
+      classCode: playerProfile.classCode,
+      avatar: playerProfile.avatar,
+      ...payload
+    });
+
+    const syncTag = res.syncedCloud
+      ? ' (đã đồng bộ công khai trực tuyến)'
+      : '';
+    const rankTxt = res.rank
+      ? `Hạng hiện tại: <strong>#${res.rank} / ${res.totalPlayers}</strong> người chơi`
+      : 'Đã lưu thành công';
+    banner.innerHTML = `🏆 Đã ghi nhận thành tích của <strong>${playerProfile.avatar} ${escapeHtml(playerProfile.name)}</strong> — ${rankTxt}${syncTag}!`;
+    refreshLeaderboardCountBadge();
+  }
+
+  async function openLeaderboard() {
+    showView('leaderboard');
+    $('lb-sync-status').textContent = '⏳ Đang tải bảng xếp hạng...';
+    const res = await LB.fetchAll();
+    lbState.entries = res.entries;
+    lbState.source = res.source;
+    if (res.source === 'cloud') {
+      $('lb-sync-status').textContent = '🌐 Đã đồng bộ công khai trực tuyến giữa tất cả người chơi';
+    } else if (res.source === 'local-fallback') {
+      $('lb-sync-status').textContent = '⚠️ Tạm dùng dữ liệu trên máy (mất kết nối máy chủ bảng xếp hạng)';
+    } else {
+      $('lb-sync-status').textContent = '🏆 Bảng thành tích chung (lưu trên trình duyệt • sẵn sàng kết nối Google Sheets đồng bộ mọi máy)';
+    }
+    $('lb-count-badge').textContent = LB.dedupeBestPerPlayer(res.entries, 'score').length;
+    renderLeaderboard();
+  }
+
+  function renderLeaderboard() {
+    let list = lbState.entries.slice();
+    if (lbState.modeFilter !== 'all') {
+      list = list.filter(e => e.mode === lbState.modeFilter);
+    }
+    if (lbState.bestOnly) {
+      list = LB.dedupeBestPerPlayer(list, lbState.sortBy);
+    } else {
+      list = LB.sortEntries(list, lbState.sortBy);
+    }
+
+    const q = lbState.query.trim().toLowerCase();
+    const filtered = q
+      ? list.filter(e =>
+          e.name.toLowerCase().includes(q) ||
+          (e.classCode || '').toLowerCase().includes(q)
+        )
+      : list;
+
+    const podiumEl = $('lb-podium');
+    const listEl = $('lb-list');
+    const modeNames = { game: '⚡ Thi Đấu', exam: '⏱️ Thi Thử', study: '🎯 Ôn Tập' };
+
+    $('lb-meta-line').textContent = lbState.bestOnly
+      ? `Hiển thị ${filtered.length} người chơi (mỗi người lấy thành tích cao nhất)`
+      : `Hiển thị ${filtered.length} lượt hoàn thành`;
+
+    if (filtered.length === 0) {
+      podiumEl.innerHTML = '';
+      listEl.innerHTML = `<div class="lb-empty">
+        <div class="lb-empty-ico">🏆</div>
+        <div><strong>Chưa có thành tích nào trong mục này!</strong><br/>Hãy hoàn thành một lượt làm bài để trở thành người đầu tiên lên Bảng Xếp Hạng.</div>
+        <button class="cta-btn" type="button" id="btn-lb-empty-go">⚡ Làm bài ngay</button>
+      </div>`;
+      const goBtn = $('btn-lb-empty-go');
+      if (goBtn) goBtn.addEventListener('click', () => { updateLobbyStats(); showView('lobby'); });
+      return;
+    }
+
+    // Top 3 Podium (always based on top 3 of filtered view when not searching)
+    const top3 = filtered.slice(0, 3);
+    const medals = ['🥇', '🥈', '🥉'];
+    podiumEl.innerHTML = top3
+      .map((e, i) => `<div class="podium-card podium-${i + 1}">
+        ${i === 0 ? '<div class="podium-crown">👑</div>' : ''}
+        <div class="podium-medal">${medals[i]}</div>
+        <div class="podium-avatar">${escapeHtml(e.avatar)}</div>
+        <div class="podium-name" title="${escapeHtml(e.name)}">${escapeHtml(e.name)}</div>
+        <div class="podium-cls">${e.classCode ? escapeHtml(e.classCode) : modeNames[e.mode]}</div>
+        <div class="podium-score">${e.score.toLocaleString('vi-VN')} đ</div>
+        <div class="podium-sub">${e.correct}/${e.total} (${e.pct}%) &bull; ${e.scale10}/10</div>
+      </div>`)
+      .join('');
+
+    const myKey = playerProfile
+      ? `${playerProfile.name.toLowerCase()}|${(playerProfile.classCode || '').toLowerCase()}`
+      : '';
+
+    const headRow = `<div class="lb-row lb-head">
+      <div style="text-align:center">Hạng</div>
+      <div>Người chơi</div>
+      <div>Chế độ</div>
+      <div>Điểm số</div>
+      <div>Đúng / Tổng</div>
+      <div>Hệ 10</div>
+      <div>Streak</div>
+      <div style="text-align:right">Thời gian</div>
+    </div>`;
+
+    const rowsHtml = filtered
+      .map((e, i) => {
+        const rankLabel = i < 3 ? medals[i] : `#${i + 1}`;
+        const rowKey = `${e.name.toLowerCase()}|${(e.classCode || '').toLowerCase()}`;
+        const isMe = Boolean(myKey && rowKey === myKey);
+        return `<div class="lb-row ${isMe ? 'is-me' : ''}">
+          <div class="lb-rank">${rankLabel}</div>
+          <div class="lb-player">
+            <div class="lb-av">${escapeHtml(e.avatar)}</div>
+            <div class="lb-pinfo">
+              <div class="lb-pname">${escapeHtml(e.name)}${isMe ? '<span class="me-tag">Bạn</span>' : ''}</div>
+              <div class="lb-pcls">${e.classCode ? escapeHtml(e.classCode) : 'Thí sinh PTIT'}</div>
+            </div>
+          </div>
+          <div class="lb-mode-col"><span class="lb-mode-pill m-${e.mode}">${modeNames[e.mode]}</span></div>
+          <div class="lb-num lb-score-val">${e.score.toLocaleString('vi-VN')}</div>
+          <div class="lb-num lb-acc-col">${e.correct}/${e.total} (${e.pct}%)</div>
+          <div class="lb-num lb-s10-val">${e.scale10}</div>
+          <div class="lb-num lb-streak-col">🔥 ${e.bestStreak}</div>
+          <div class="lb-time">${formatTimeAgo(e.createdAt)}</div>
+        </div>`;
+      })
+      .join('');
+
+    listEl.innerHTML = headRow + rowsHtml;
+  }
+
   // ==================== EVENT WIRING ====================
   function bindEvents() {
-    // Sound toggles & reset
+    // Sound toggles, profile, leaderboard & reset
     $('btn-sound-lobby').addEventListener('click', toggleSound);
     $('btn-sound-quiz').addEventListener('click', toggleSound);
     $('btn-open-bank-top').addEventListener('click', openBank);
+    $('btn-open-leaderboard-top').addEventListener('click', openLeaderboard);
+    $('btn-res-leaderboard').addEventListener('click', openLeaderboard);
+    $('btn-lb-home').addEventListener('click', () => { updateLobbyStats(); showView('lobby'); });
+    $('btn-lb-refresh').addEventListener('click', openLeaderboard);
+
+    // Player profile modal
+    $('btn-player-profile').addEventListener('click', () => openNameModal(true));
+    $('btn-close-name-modal').addEventListener('click', closeNameModal);
+    $('name-modal').addEventListener('click', e => {
+      if (e.target.id === 'name-modal' && playerProfile) closeNameModal();
+    });
+    $('name-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const rawName = $('input-player-name').value;
+      const rawClass = $('input-player-class').value;
+      const saved = LB.saveProfile(rawName, rawClass, selectedAvatar);
+      if (!saved) {
+        $('name-error').classList.remove('hidden');
+        $('input-player-name').focus();
+        return;
+      }
+      playerProfile = saved;
+      window.QUIZ_AUDIO.correct(1);
+      renderPlayerBadge();
+      $('name-modal').classList.add('hidden');
+      if (pendingStartAfterName) {
+        const pending = pendingStartAfterName;
+        pendingStartAfterName = null;
+        startSession(pending.customQuestions, pending.overrideMode);
+      }
+    });
+
+    // Leaderboard filters
+    $('lb-search').addEventListener('input', e => {
+      lbState.query = e.target.value;
+      renderLeaderboard();
+    });
+    $('lb-best-only').addEventListener('change', e => {
+      lbState.bestOnly = e.target.checked;
+      renderLeaderboard();
+    });
+    document.querySelectorAll('#lb-mode-chips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#lb-mode-chips .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        lbState.modeFilter = chip.dataset.lbm;
+        renderLeaderboard();
+      });
+    });
+    document.querySelectorAll('#lb-sort-chips .chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#lb-sort-chips .chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        lbState.sortBy = chip.dataset.lbs;
+        renderLeaderboard();
+      });
+    });
+
     $('btn-reset-progress').addEventListener('click', () => {
-      if (confirm('Bạn có chắc muốn đặt lại toàn bộ điểm số, danh sách câu sai và đánh dấu ⭐ về 0?')) {
+      if (confirm('Bạn có chắc muốn đặt lại toàn bộ điểm cá nhân, danh sách câu sai và đánh dấu ⭐ về 0?')) {
         store = { mastered: [], wrong: [], bookmarks: [], bestScore: 0, sound: store.sound };
         saveStore();
         updateLobbyStats();
@@ -1222,6 +1538,13 @@
 
   // ==================== INIT ====================
   syncSoundIcons();
+  renderPlayerBadge();
   updateLobbyStats();
+  refreshLeaderboardCountBadge();
   bindEvents();
+
+  // Require entering a player name immediately on first visit
+  if (!playerProfile) {
+    openNameModal(false);
+  }
 })();
