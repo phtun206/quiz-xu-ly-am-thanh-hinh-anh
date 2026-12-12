@@ -8,7 +8,7 @@ window.QUIZ_LEADERBOARD = (function () {
   // (Xem file google-apps-script/LeaderboardScript.gs — thao tác mất ~1 phút)
   // Ví dụ: 'https://script.google.com/macros/s/AKfycb.../exec'
   // =========================================================================
-  const PUBLIC_API_URL = '';
+  const PUBLIC_API_URL = 'https://script.google.com/macros/s/AKfycbz4MJdt8EOcZOoiTI6wtLC4KcN5fO_UG18NwQvVQZZpbKPLDcLXcaroUzox9sWEJqktgA/exec';
 
   const PROFILE_KEY = 'quiz_ptit_player_profile_v1';
   const LOCAL_BOARD_KEY = 'quiz_ptit_leaderboard_v1';
